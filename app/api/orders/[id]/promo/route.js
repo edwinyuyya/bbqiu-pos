@@ -28,8 +28,16 @@ export async function POST(req, { params }) {
       { status: 400 }
     );
 
-  const { data: promo } = await db
-    .from('promos').select('*').ilike('code', kode).maybeSingle();
+  // Pencocokan kode dilakukan di sini, bukan lewat ilike di database.
+  //
+  // ilike memperlakukan % dan _ sebagai wildcard. Kode yang memuat salah
+  // satunya — misalnya "des25%" — berubah jadi pola "semua kode yang diawali
+  // des25". Akibatnya satu kode bisa cocok dengan beberapa baris sekaligus
+  // (maybeSingle lalu gagal), atau cocok dengan kode lain yang tidak diketik
+  // kasir. Tabel promo isinya belasan baris, jadi mencocokkan di sini jauh
+  // lebih murah daripada risiko kode yang memotong harga secara tidak sengaja.
+  const { data: semuaPromo } = await db.from('promos').select('*');
+  const promo = (semuaPromo || []).find((p) => normalisasiKode(p.code) === kode) || null;
 
   const sah = cekPromo(promo);
   if (!sah.ok) return NextResponse.json({ error: sah.alasan }, { status: 400 });

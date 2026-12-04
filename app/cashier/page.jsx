@@ -117,6 +117,7 @@ function CashierPage() {
   const [cap, setCap] = useState(null); // { mode:'void'|'close', title, onPhoto }
   const [kodePromo, setKodePromo] = useState({}); // order_id -> kode yang diketik
   const [promoTerbatas, setPromoTerbatas] = useState({}); // promo_id -> true kalau jatahnya terbatas
+  const [promoMinSpend, setPromoMinSpend] = useState({}); // promo_id -> nilai minimum belanja
   const [calls, setCalls] = useState([]);
   const [soundOn, setSoundOn] = useState(false);
   const audioCtxRef = useRef(null);
@@ -126,9 +127,11 @@ function CashierPage() {
   // sebelum melepas kode yang jatahnya tidak akan kembali.
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('promos').select('id, max_uses').not('max_uses', 'is', null);
+      const { data } = await supabase.from('promos').select('id, max_uses, min_spend');
       setPromoTerbatas(Object.fromEntries((data || [])
         .filter((p) => Number(p.max_uses) > 0).map((p) => [p.id, true])));
+      setPromoMinSpend(Object.fromEntries((data || [])
+        .filter((p) => Number(p.min_spend) > 0).map((p) => [p.id, Number(p.min_spend)])));
     })();
   }, []);
 
@@ -626,15 +629,25 @@ function CashierPage() {
 
               {/* Kode terpasang tapi potongannya nol. Terjadi kalau isi bill
                   berkurang setelah kodenya dipasang — item dibatalkan, atau
-                  bill dipecah lewat split — sampai syarat minimum belanjanya
-                  tidak lagi terpenuhi. Tanpa peringatan ini kasir menagih
-                  penuh sambil kode tetap terlihat menempel, dan tamu yang
-                  merasa punya potongan tidak bisa dijelaskan. */}
+                  bill dipecah lewat split.
+
+                  Sebabnya HARUS disebut dengan benar. Versi pertama peringatan
+                  ini selalu menulis "syarat minimum belanja tidak terpenuhi",
+                  padahal itu cuma satu dari dua sebab — dan untuk promo yang
+                  memang tidak punya minimum belanja, kalimat itu menyuruh
+                  kasir menambah pesanan yang tidak akan menolong sama sekali.
+                  Sebab yang satunya jauh lebih sering: tidak ada satu pun menu
+                  di bill itu yang masuk lingkup promonya. */}
               {tab === 'active' && o.promo_code && !Number(o.discount) && o.status !== 'cancelled' && (
                 <div className="small" style={{ marginTop: 8, color: '#8a5a00' }}>
-                  ⚠️ Kode <b>{o.promo_code}</b> terpasang tapi potongannya Rp 0 —
-                  syarat minimum belanja tidak lagi terpenuhi. Tambah pesanan
-                  supaya memenuhi syarat, atau tagih penuh.
+                  ⚠️ Kode <b>{o.promo_code}</b> terpasang tapi potongannya Rp 0 —{' '}
+                  {promoMinSpend[o.promo_id] && Number(o.subtotal) < promoMinSpend[o.promo_id]
+                    ? <>belanja baru {rupiah(o.subtotal)}, minimumnya{' '}
+                        {rupiah(promoMinSpend[o.promo_id])}. Tambah pesanan supaya
+                        memenuhi syarat, atau tagih penuh.</>
+                    : <>tidak ada menu di bill ini yang masuk lingkup kode tersebut.
+                        Minuman, paket, kuah, dan nasi putih memang tidak pernah
+                        ikut diskon. Lepas kodenya, atau tagih penuh.</>}
                 </div>
               )}
 

@@ -139,6 +139,12 @@ alter table order_items add column if not exists comp_reason text;
 alter table order_items add column if not exists comp_by     text;
 alter table order_items add column if not exists comp_at     timestamptz;
 create index if not exists idx_orderitems_comp on order_items(complimentary) where complimentary;
+-- Satu promo boleh membuka kunci promo_eligible untuk menu yang disebut
+-- namanya, dan hanya untuk promo itu. Dipakai saat paket sengaja diikutkan
+-- ke satu promo musiman: begitu promonya kedaluwarsa, paketnya terkunci
+-- lagi sendiri, tanpa ada yang perlu ingat menutupnya kembali.
+alter table promos add column if not exists include_menu_item_ids uuid[] default '{}';
+
 alter table order_items add column if not exists discount      numeric default 0;
 alter table order_items add column if not exists discount_note text;
 -- gelombang pemesanan: 1 = pesanan awal, 2+ = tambahan dari meja yang sama.
